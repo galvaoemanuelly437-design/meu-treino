@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Ficha de Treino — Recomposição Corporal</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap');
@@ -206,7 +207,8 @@ details.regras li b{color:var(--text);}
 
 /* SEMANAL */
 .semanal{margin-top:34px;}
-.tabela-semanal{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow:hidden;}
+.tabela-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:6px;}
+.tabela-semanal{width:100%;min-width:560px;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow:hidden;}
 .tabela-semanal th{
   font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1px;color:var(--text-dim);
   text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);background:var(--surface2);
@@ -307,12 +309,14 @@ details.regras li b{color:var(--text);}
 
   <section class="semanal">
     <h2>Controle Semanal</h2>
+  <div class="tabela-scroll">
     <table class="tabela-semanal">
       <thead>
         <tr><th class="col-semana">SEM.</th><th>PESO (KG)</th><th>CINTURA (CM)</th><th>QUADRIL (CM)</th><th>OBSERVAÇÕES</th><th class="col-del"></th></tr>
       </thead>
       <tbody id="corpoSemanal"></tbody>
     </table>
+    </div>
     <button class="btn-add-semana" id="btnAddSemana">+ adicionar semana</button>
   </section>
 
