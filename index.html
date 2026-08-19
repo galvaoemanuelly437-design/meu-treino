@@ -112,6 +112,8 @@ body{
 }
 .editando .ex-del{display:block;}
 .ex-unid{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-dim);flex-shrink:0;}
+.ex-rir{background:var(--surface2);border:1px solid var(--line);border-radius:4px;color:var(--text-dim);font-family:'JetBrains Mono',monospace;font-size:11px;padding:7px 4px;flex-shrink:0;}
+.ex-sugestao{font-size:11px;color:var(--yellow);margin-top:4px;line-height:1.4;}
 
 .cardio-row{
   margin-top:12px;padding:10px 12px;background:var(--surface2);border:1px solid var(--line);
@@ -228,6 +230,12 @@ details.regras li b{color:var(--text);}
   color:var(--text-dim);border-radius:4px;font-family:'Inter',sans-serif;font-size:12px;cursor:pointer;
 }
 
+.backup{margin-top:34px;}
+.backup-sub{font-size:12px;color:var(--text-dim);margin:-8px 0 12px;line-height:1.5;}
+.backup-botoes{display:flex;gap:10px;flex-wrap:wrap;}
+.btn-backup{flex:1;min-width:150px;padding:10px;background:var(--surface2);border:1px solid var(--line);color:var(--text);border-radius:4px;font-family:'Inter',sans-serif;font-size:13px;cursor:pointer;}
+.btn-backup:active{transform:scale(.99);}
+
 .rodape{
   text-align:center;margin-top:30px;font-family:'JetBrains Mono',monospace;
   font-size:10px;color:#5c574f;letter-spacing:1px;
@@ -318,6 +326,16 @@ details.regras li b{color:var(--text);}
     </table>
     </div>
     <button class="btn-add-semana" id="btnAddSemana">+ adicionar semana</button>
+  </section>
+
+  <section class="backup">
+    <h2>Backup</h2>
+    <div class="backup-sub">Seus dados ficam salvos só neste navegador. Exporte um backup de vez em quando para não correr o risco de perder o histórico.</div>
+    <div class="backup-botoes">
+      <button class="btn-backup" id="btnExportar">⬇️ Exportar backup</button>
+      <button class="btn-backup" id="btnImportarBtn">⬆️ Importar backup</button>
+      <input type="file" accept="application/json" id="inputImportar" style="display:none">
+    </div>
   </section>
 
   <div class="rodape">SALVO AUTOMATICAMENTE NESTE NAVEGADOR</div>
@@ -457,6 +475,22 @@ function renderResumo(){
   document.getElementById('resumo').innerHTML = '<b>'+semana.size+'</b> treino(s) esta semana<br>'+historico.length+' sessões no total';
 }
 
+function ultimoRegistroComRir(id){
+  for(let i=historico.length-1;i>=0;i--){
+    const s = historico[i];
+    if(s.rir && s.rir[id] != null && s.rir[id] !== '') return s;
+  }
+  return null;
+}
+function textoSugestao(id){
+  const s = ultimoRegistroComRir(id);
+  if(!s) return '';
+  const rir = s.rir[id];
+  if(rir === '0' || rir === '1') return `Última vez ficou perto da falha (RIR ${rir}) — considere manter a carga.`;
+  if(rir === '2') return `RIR 2 na última vez — dentro da faixa ideal, pode manter ou subir um pouco se as reps estiverem boas.`;
+  return `Sobrou fôlego (RIR ${rir}) na última vez — talvez seja hora de aumentar a carga.`;
+}
+
 function renderFicha(){
   const t = plano[letraAtiva];
   document.getElementById('letraTitulo').textContent = letraAtiva + ' · ' + t.dia;
@@ -471,6 +505,8 @@ function renderFicha(){
     const row = document.createElement('div');
     row.className = 'exercicio';
     const valorPrevio = logHoje && logHoje.cargas[ex.id] != null ? logHoje.cargas[ex.id] : '';
+    const valorRirPrevio = logHoje && logHoje.rir && logHoje.rir[ex.id] != null ? logHoje.rir[ex.id] : '';
+    const sugestao = textoSugestao(ex.id);
     row.innerHTML = `
       <div class="ex-info">
         <div class="ex-nome" contenteditable="${editando}" data-id="${ex.id}">${ex.nome}</div>
@@ -479,7 +515,16 @@ function renderFicha(){
           <input data-id="${ex.id}" data-campo="reps" value="${ex.reps}" ${editando?'':'disabled'}>·
           desc. <input data-id="${ex.id}" data-campo="descanso" value="${ex.descanso}" ${editando?'':'disabled'}>
         </div>
+        ${sugestao ? `<div class="ex-sugestao">${sugestao}</div>` : ''}
       </div>
+      <select class="ex-rir" data-id="${ex.id}" title="RIR — repetições em reserva na última série">
+        <option value="">RIR</option>
+        <option value="0" ${valorRirPrevio==='0'?'selected':''}>0</option>
+        <option value="1" ${valorRirPrevio==='1'?'selected':''}>1</option>
+        <option value="2" ${valorRirPrevio==='2'?'selected':''}>2</option>
+        <option value="3" ${valorRirPrevio==='3'?'selected':''}>3</option>
+        <option value="4" ${valorRirPrevio==='4'?'selected':''}>4+</option>
+      </select>
       <input type="number" step="0.5" class="ex-carga" placeholder="carga" data-id="${ex.id}" value="${valorPrevio}">
       <span class="ex-unid">kg</span>
       <button class="ex-del" data-id="${ex.id}" title="remover">✕</button>
@@ -648,10 +693,12 @@ document.getElementById('cardioRow').addEventListener('change', e=>{
 document.getElementById('btnConcluir').addEventListener('click', async ()=>{
   const cargas = {};
   document.querySelectorAll('.ex-carga').forEach(inp=>{ if(inp.value !== '') cargas[inp.dataset.id] = inp.value; });
+  const rir = {};
+  document.querySelectorAll('.ex-rir').forEach(sel=>{ if(sel.value !== '') rir[sel.dataset.id] = sel.value; });
   const cardioCheckbox = document.getElementById('cardioFeito');
   const data = hojeISO();
   const registro = {
-    data, letra: letraAtiva, cargas,
+    data, letra: letraAtiva, cargas, rir,
     peso: document.getElementById('pesoHoje').value || null,
     obs: document.getElementById('obsHoje').value || '',
     cardioFeito: cardioCheckbox ? cardioCheckbox.checked : false,
@@ -686,6 +733,46 @@ document.getElementById('corpoSemanal').addEventListener('click', e=>{
 document.getElementById('btnAddSemana').addEventListener('click', ()=>{
   semanal.push({semana: semanal.length+1, peso:'', cintura:'', quadril:'', obs:''});
   salvarSemanal(); renderSemanal();
+});
+
+function exportarDados(){
+  const dados = { plano, historico, semanal, exportadoEm: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(dados, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `backup-recomposicao-${hojeISO()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function importarArquivo(file){
+  const reader = new FileReader();
+  reader.onload = e=>{
+    try{
+      const dados = JSON.parse(e.target.result);
+      if(!dados || typeof dados !== 'object') throw new Error('formato inválido');
+      if(!confirm('Isso vai substituir os dados atuais deste treino pelos dados do backup. Continuar?')) return;
+      if(dados.plano) plano = dados.plano;
+      if(dados.historico) historico = dados.historico;
+      if(dados.semanal) semanal = dados.semanal;
+      salvarPlano(); salvarHistorico(); salvarSemanal();
+      renderAbas(); renderTudo();
+      alert('Backup importado com sucesso!');
+    }catch(err){
+      alert('Não foi possível importar: arquivo inválido.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+document.getElementById('btnExportar').addEventListener('click', exportarDados);
+document.getElementById('btnImportarBtn').addEventListener('click', ()=> document.getElementById('inputImportar').click());
+document.getElementById('inputImportar').addEventListener('change', e=>{
+  if(e.target.files[0]) importarArquivo(e.target.files[0]);
+  e.target.value = '';
 });
 
 carregar();
